@@ -1,5 +1,5 @@
 function methodFor(path) {
-  if (/^\/images\/contributors\/[a-f0-9-]{36}\.webp$/.test(path)) return "GET";
+  if (/^\/images\/contributors\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.webp$/.test(path)) return "GET";
   if (/^\/api\/v1\/public\/contributors\/[a-z0-9]{7,20}$/.test(path)) return "GET";
   if (path === "/api/v1/appreciation-items") return "GET";
   if (["/api/v1/orders", "/api/v1/orders/price-preview", "/api/v1/payments/verify"].includes(path)) return "POST";
@@ -39,6 +39,7 @@ export async function onRequest({request, env}) {
     const upstream = await fetch(gateway.origin + pathname, {
       method, headers: outgoing, body:request.body, redirect:"manual"
     });
+    if (image && upstream.status === 404) return error(404, "NOT_FOUND");
     const type = image ? "image/webp" : "application/json";
     if (upstream.status >= 300 && upstream.status < 400 ||
         upstream.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== type) {

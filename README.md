@@ -8,15 +8,13 @@ Public profiles and appreciation at https://contributor.arsr.shop. No portal, lo
 - Local Vite listens on http://127.0.0.1:5174 and proxies public APIs to Contributor 8081, Order 8082 and Payment 8083 on loopback. Optionally export CONTRIBUTOR_IMAGE_DIR pointing to published WebP files before starting Vite.
 - VITE_WEBSITE_URL links to http://127.0.0.1:5173 in development and https://www.arsr.shop in production. VITE_SANDBOX_CHECKOUT defaults to false. Enable true at build time only against a verified sandbox. Only backend-supplied rzp_test_ keys are accepted. No live payments.
 
-## Pages gateway
+## Cloudflare Worker gateway
 
-Browser URLs stay relative. No VITE_API_BASE_URL or CORS exceptions are needed. public/_routes.json invokes functions/[[path]].js only for API and profile image paths. The existing gateway rejects foreign writes and owns private service bindings, so static hosting alone cannot forward these requests.
+The current Workers build uses Node 24, npm run build and npx wrangler deploy from this directory. Bind contributor.arsr.shop to arsr-contributor. worker.js routes API and image paths through the same allowlist as Pages. The ASSETS binding handles profile and receipt refreshes. For a separate Pages deployment use the instructions below and the existing Pages Function.
 
-Set PUBLIC_API_ORIGIN as a **runtime** Pages variable to the confirmed existing HTTPS gateway origin without trailing slash. The previous deployment used https://ayw.arsr.shop. Confirm it still routes to the original Worker with functioning upstreams before enabling checkout. Leave preview environments disconnected unless backed by an isolated sandbox. Never point the variable back to this Pages domain. For local emulation, copy .dev.vars.example to .dev.vars only after verifying the upstream and run npx wrangler@4.175.0 pages dev dist after building.
+Set the runtime variable PUBLIC_API_ORIGIN=https://ayw.arsr.shop only after validating the named tunnel and NGINX. Leave previews unset. Missing configuration returns JSON 503. No VPC binding or browser API key is required. The gateway strips credentials, checks write origins, forwards idempotency keys and rejects redirects and HTML. The signed webhook goes directly to ayw.arsr.shop/api/v1/webhooks/razorpay.
 
-The function allows only public profile and catalogue GET, price preview and create POST, order GET, retry POST, verify POST and published WebP GET. It checks write origins, strips cookies and user-supplied credentials, passes idempotency keys for creation and retry and preserves gateway correlation. Redirects, HTML fallback and missing upstream configuration fail closed. Webhooks stay on the original gateway.
-
-The original committed gateway configuration lacks PAYMENT and its static assets must actually serve the WebP files. Restore these dependencies before cutover. Confirm successful test checkout, failure, dismissal, receipt refresh and image delivery under the deployed security headers. The provider script follows https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/. The local browser suite does not prove hosted provider or CSP compatibility.
+Keep checkout disabled until sandbox credentials, image delivery and API responses have been verified. Test checkout, dismissal, retry and receipt refresh under deployed security headers before cutover.
 
 ## Development and checks
 

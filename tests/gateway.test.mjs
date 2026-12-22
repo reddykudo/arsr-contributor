@@ -29,3 +29,27 @@ test("relay only the public contract and reject HTML redirects", async context =
   redirect = true;
   assert.equal((await call("/api/v1/appreciation-items")).status,502);
 });
+
+import worker from "../worker.js";
+
+test("Worker keeps API failures and private routes out of SPA fallback", async () => {
+  const env = {ASSETS:{fetch:() => new Response("SPA")}};
+  const visit = path => worker.fetch(new Request(origin + path), env);
+  assert.equal(await (await visit("/testcontributor")).text(), "SPA");
+  const unavailable = await visit("/api/v1/appreciation-items");
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).success, false);
+  for (const path of ["/internal/v1/orders", "/actuator/health", "/api/v1/contributors/me",
+    "/api/v1/webhooks/razorpay", "/images/contributors/" + "-".repeat(36) + ".webp"]) {
+    assert.equal((await visit(path)).status, 404);
+  }
+});
+
+test("Worker relays only matching profile image content", async context => {
+  const path = "/images/contributors/" + crypto.randomUUID() + ".webp";
+  const relay = context.mock.method(globalThis, "fetch", async () =>
+    new Response("picture", {headers:{"Content-Type":"image/webp"}}));
+  const response = await worker.fetch(new Request(origin + path), {PUBLIC_API_ORIGIN:"https://gateway.example"});
+  assert.equal(await response.text(), "picture");
+  assert.equal(relay.mock.calls[0].arguments[0], "https://gateway.example" + path);
+});
