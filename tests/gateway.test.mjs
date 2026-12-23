@@ -40,7 +40,7 @@ test("Worker keeps API failures and private routes out of SPA fallback", async (
   assert.equal(unavailable.status, 503);
   assert.equal((await unavailable.json()).success, false);
   for (const path of ["/internal/v1/orders", "/actuator/health", "/api/v1/contributors/me",
-    "/api/v1/webhooks/razorpay", "/images/contributors/" + "-".repeat(36) + ".webp"]) {
+    "/images/contributors/" + "-".repeat(36) + ".webp"]) {
     assert.equal((await visit(path)).status, 404);
   }
 });
@@ -49,7 +49,51 @@ test("Worker relays only matching profile image content", async context => {
   const path = "/images/contributors/" + crypto.randomUUID() + ".webp";
   const relay = context.mock.method(globalThis, "fetch", async () =>
     new Response("picture", {headers:{"Content-Type":"image/webp"}}));
-  const response = await worker.fetch(new Request(origin + path), {PUBLIC_API_ORIGIN:"https://gateway.example"});
+  const response = await worker.fetch(new Request(origin + path), {TUNNEL_ORIGIN:origin});
   assert.equal(await response.text(), "picture");
-  assert.equal(relay.mock.calls[0].arguments[0], "https://gateway.example" + path);
+  assert.equal(relay.mock.calls[0].arguments[0], origin + path);
+});
+
+const tunnel = {TUNNEL_ORIGIN: origin};
+test("same-zone route forwards only public paths and never targets another host", async context => {
+  const relay = context.mock.method(globalThis, "fetch", async () => Response.json({success:true}));
+  const order = "/api/v1/orders/" + crypto.randomUUID();
+  for (const path of ["/api/v1/public/contributors/dummyuser", "/api/v1/appreciation-items", order]) {
+    assert.equal((await worker.fetch(new Request(origin + path), tunnel)).status, 200);
+    assert.equal(relay.mock.calls.at(-1).arguments[0], origin + path);
+  }
+  for (const path of ["/api/v1/orders/price-preview", "/api/v1/orders", order + "/retry", "/api/v1/payments/verify"]) {
+    const request = new Request(origin + path, {method:"POST", headers:{
+      Origin:origin, "Content-Type":"application/json", "Idempotency-Key":"test", Cookie:"private"
+    }});
+    assert.equal((await worker.fetch(request,tunnel)).status,200);
+    const [url,init] = relay.mock.calls.at(-1).arguments;
+    assert.equal(url,origin + path);
+    assert.equal(init.headers.has("Cookie"),false);
+    assert.equal(init.headers.has("Idempotency-Key"),path === "/api/v1/orders" || path.endsWith("/retry"));
+  }
+  assert.equal((await worker.fetch(new Request("https://preview.example/api/v1/appreciation-items"),tunnel)).status,503);
+  assert.equal((await worker.fetch(new Request(origin + "/api/v1/orders",{method:"POST"}),tunnel)).status,403);
+  assert.equal(relay.mock.calls.length,7);
+});
+
+test("webhook keeps exact bytes, strips credentials and propagates Payment rejection", async context => {
+  const url = origin + "/api/v1/webhooks/razorpay";
+  const body = '{ "payment": 42 }\n';
+  const send = () => worker.fetch(new Request(url,{method:"POST",body,headers:{
+    "X-Razorpay-Signature":"signature","X-Razorpay-Event-Id":"id","X-Internal-API-Key":"private"
+  }}),tunnel);
+  let status = 200;
+  const relay = context.mock.method(globalThis,"fetch",async () => new Response(null,{status}));
+  assert.equal((await worker.fetch(new Request(url,{method:"POST"}),tunnel)).status,400);
+  assert.equal(relay.mock.calls.length,0);
+  assert.equal((await send()).status,200);
+  const [target,init] = relay.mock.calls[0].arguments;
+  assert.equal(target,url);
+  assert.equal(await new Response(init.body).text(),body);
+  assert.equal(init.headers.get("X-Razorpay-Signature"),"signature");
+  assert.equal(init.headers.get("X-Razorpay-Event-Id"),"id");
+  assert.equal(init.headers.has("X-Internal-API-Key"),false);
+  status = 401;
+  assert.equal((await send()).status,401);
 });

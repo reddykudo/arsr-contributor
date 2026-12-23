@@ -1,1 +1,2 @@
-PUBLIC_API_ORIGIN=https://ayw.arsr.shop
+# Optional separate HTTPS gateway for Pages emulation only.
+PUBLIC_API_ORIGIN=

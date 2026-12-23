@@ -2,7 +2,9 @@
   "name": "arsr-contributor",
   "main": "worker.js",
   "compatibility_date": "2026-12-10",
-  "keep_vars": true,
+  "compatibility_flags": ["global_fetch_private_origin"],
+  "routes": [{"pattern": "contributor.arsr.shop/*", "zone_name": "arsr.shop"}],
+  "vars": {"TUNNEL_ORIGIN": "https://contributor.arsr.shop"},
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

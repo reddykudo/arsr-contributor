@@ -10,9 +10,9 @@ Public profiles and appreciation at https://contributor.arsr.shop. No portal, lo
 
 ## Cloudflare Worker gateway
 
-The current Workers build uses Node 24, npm run build and npx wrangler deploy from this directory. Bind contributor.arsr.shop to arsr-contributor. worker.js routes API and image paths through the same allowlist as Pages. The ASSETS binding handles profile and receipt refreshes. For a separate Pages deployment use the instructions below and the existing Pages Function.
+Production uses the arsr-contributor Worker on the zone route contributor.arsr.shop/* with a proxied tunnel CNAME. Build from this directory with Node 24 and npm run build. Deploy with npx wrangler deploy only during the planned cutover. Use a Worker Route, not a Worker Custom Domain. Confirm the tunnel ingress and NGINX both accept contributor.arsr.shop. The route must be enabled before exposing the origin. Avoid overlapping routes. Restore the previous Custom Domain and Worker deployment if rollback is needed after removing the tunnel DNS record.
 
-Set the runtime variable PUBLIC_API_ORIGIN=https://ayw.arsr.shop only after validating the named tunnel and NGINX. Leave previews unset. Missing configuration returns JSON 503. No VPC binding or browser API key is required. The gateway strips credentials, checks write origins, forwards idempotency keys and rejects redirects and HTML. The signed webhook goes directly to ayw.arsr.shop/api/v1/webhooks/razorpay.
+Wrangler supplies TUNNEL_ORIGIN. The global_fetch_private_origin flag sends same-zone fetches through DNS to the tunnel without invoking this Worker again. Worker previews on other hosts fail closed. Keep /api/* and /images/* uncached. Test /dummyuser and its image, /api/v1/appreciation-items and private endpoint rejection. The only webhook is POST /api/v1/webhooks/razorpay. The Worker forwards the original bytes and Razorpay headers to Payment for verification. No provider credentials belong here.
 
 Keep checkout disabled until sandbox credentials, image delivery and API responses have been verified. Test checkout, dismissal, retry and receipt refresh under deployed security headers before cutover.
 
@@ -32,20 +32,6 @@ npm run dev
 
 The checked-in .env.development and .env.production contain only browser-safe settings. See .env.example and .env.production.example. Override locally with .env.development.local. Never put secrets into VITE_ variables. Production output is dist. Vite preview is a local check only.
 
-## Independent GitHub and Pages deployment
+## Optional Pages previews
 
-After approval, sign in to GitHub CLI and run the following once in this new Git root. Review staged paths before committing.
-
-```sh
-git add .
-git diff --cached --stat
-git commit -m "Initial public frontend"
-gh repo create arsr-contributor --private --source=. --remote=origin --push
-```
-
-1. Open Cloudflare Workers & Pages → Create application → Pages → Import an existing Git repository. Authorize just arsr-contributor and select main.
-2. Name the Pages project arsr-contributor. Use React (Vite) or custom settings, repository root, npm run build and dist. Use NODE_VERSION=24. For strict clean installation set SKIP_DEPENDENCY_INSTALL=true and use npm ci && npm run build instead.
-3. Set the documented environment values, save and deploy. Verify the preview before assigning a domain. Keep the default Pages SPA fallback with no top-level 404.html or catch-all redirect. Test nested routes directly and after refresh.
-4. Under Custom domains → Set up a custom domain, enter contributor.arsr.shop. Review conflicting routes and DNS before confirming. Verify HTTPS, static assets and headers. Roll back via the previous Pages deployment or restore the prior DNS mapping if migrating an existing hostname.
-
-References [Git integration](https://developers.cloudflare.com/pages/get-started/git-integration/) and [custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/).
+For isolated Pages previews use the existing Pages Function with PUBLIC_API_ORIGIN set to a separate sandbox HTTPS gateway. Leave it unset for disconnected previews. Production routing above uses Workers exclusively.
