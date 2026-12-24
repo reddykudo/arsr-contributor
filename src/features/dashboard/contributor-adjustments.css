@@ -1,0 +1,81 @@
+.social-row {
+  grid-template-columns: 105px minmax(130px, 1fr) minmax(110px, 0.8fr) 25px;
+}
+@media (max-width: 390px) {
+  .social-row {
+    grid-template-columns: 1fr 25px;
+  }
+  .social-row select,
+  .social-row input {
+    grid-column: 1;
+  }
+  .social-row .remove-link {
+    grid-column: 2;
+    grid-row: 1/4;
+  }
+}
+.bank,
+.public-link {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  margin: 20px 0;
+  max-width: 740px;
+  overflow-wrap: anywhere;
+}
+.bank label {
+  display: grid;
+  gap: 8px;
+}
+.bank article {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.bank button,
+.public-link button {
+  justify-self: start;
+}
+.public-link a {
+  color: var(--green);
+  text-decoration: underline;
+}
+.mobile-exit {
+  display: none;
+}
+:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .mobile-exit {
+    display: block;
+    background: white;
+    color: var(--green);
+    border: 0;
+    padding: 12px;
+  }
+  .topbar .account-chip {
+    display: none;
+  }
+  .sidebar .nav-item {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 0;
+  }
+  .bank,
+  .public-link {
+    padding: 16px;
+  }
+  input,
+  select,
+  textarea {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+.month-stats {
+  flex-wrap: wrap;
+}
+.month-stats > div:last-child {
+  grid-column: auto;
+}

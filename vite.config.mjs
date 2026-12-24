@@ -2,11 +2,15 @@ import { defineConfig } from "vite";
 import { createReadStream } from "node:fs";
 import { join } from "node:path";
 
-function publicService(port) {
+function publicService(port, authenticated = false) {
   return {
     target: 'http://127.0.0.1:' + port,
     configure(proxy) {
       proxy.on("proxyReq", request => {
+        if (!authenticated) {
+          request.removeHeader("cookie");
+          request.removeHeader("x-csrf-token");
+        }
         request.removeHeader("x-internal-api-key");
         request.removeHeader("x-request-id");
       });
@@ -15,6 +19,7 @@ function publicService(port) {
 }
 
 const proxy = {
+  "^/api/v1/contributors/": publicService(8081, true),
   "^/api/v1/payments/verify$": publicService(8083),
   "^/api/v1/public/contributors/[a-z0-9]{7,20}$": publicService(8081),
   "^/api/v1/(appreciation-items|orders)(/|$)": publicService(8082)

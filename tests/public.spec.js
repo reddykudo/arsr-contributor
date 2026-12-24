@@ -59,7 +59,7 @@ async function mock(page) {
 test("invalid and reserved routes never request a profile", async ({page}) => {
   const calls = [];
   await page.route("**/api/**", route => { calls.push(route.request().url()); return route.abort(); });
-  for (const path of ["/BAD","/orders","/assets","/orders/bad","/contributor/login","/contributor/dashboard"]) {
+  for (const path of ["/BAD","/orders","/assets","/orders/bad","/contributor/admin","/contributor/bank/edit"]) {
     await page.goto(path);
     await expect(page.locator("h1")).toHaveText("Contributor not found");
   }
@@ -163,4 +163,14 @@ test("failure requires backend retry permission, expiry stops checkout", async (
   await page.reload();
   await expect(page.getByText("Order expired.")).toBeVisible();
   await expect(page.locator(".public-next")).toHaveCount(0);
+});
+
+test("the contributor username remains public beside dashboard routes", async ({page}) => {
+  await mock(page);
+  await page.route("**/api/v1/public/contributors/contributor", route =>
+    route.fulfill({json:{success:true,data:{...profile,username:"contributor"}}}));
+  for (const path of ["/contributor", "/contributor/appreciate"]) {
+    await page.goto(path);
+    await expect(page.getByText("Test Contributor", {exact:true})).toBeVisible();
+  }
 });
