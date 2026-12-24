@@ -97,3 +97,10 @@ test("webhook keeps exact bytes, strips credentials and propagates Payment rejec
   status = 401;
   assert.equal((await send()).status,401);
 });
+
+test("public worker cannot reach operator origin even with spoofed headers", async () => {
+  const response = await worker.fetch(new Request("https://contributor.arsr.shop/api/v1/operator/categories", {
+    headers: {"X-Manager-Key":"untrusted"}
+  }), {TUNNEL_ORIGIN:"https://contributor.arsr.shop"})
+  assert.equal(response.status,404)
+})

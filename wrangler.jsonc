@@ -1,6 +1,6 @@
 {
   "name": "arsr-contributor",
-  "main": "worker.js",
+  "main": "entry.js",
   "compatibility_date": "2026-12-10",
   "compatibility_flags": ["global_fetch_private_origin"],
   "routes": [{"pattern": "contributor.arsr.shop/*", "zone_name": "arsr.shop"}],
