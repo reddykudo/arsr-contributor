@@ -99,7 +99,7 @@ test("webhook keeps exact bytes, strips credentials and propagates Payment rejec
 });
 
 test("public worker cannot reach operator origin even with spoofed headers", async () => {
-  for (const path of ["pricing","items","items/"+crypto.randomUUID(),"commissions","categories","payment-accounts","contributors/" + crypto.randomUUID() + "/payment-accounts/" + crypto.randomUUID()]) {
+  for (const path of ["transactions","payment-investigations/"+crypto.randomUUID(),"pricing","items","items/"+crypto.randomUUID(),"commissions","categories","payment-accounts","contributors/" + crypto.randomUUID() + "/payment-accounts/" + crypto.randomUUID()]) {
     const response = await worker.fetch(new Request("https://contributor.arsr.shop/api/v1/operator/" + path, {
       headers: {"X-Manager-Key":"untrusted"}
     }), {TUNNEL_ORIGIN:"https://contributor.arsr.shop"})
