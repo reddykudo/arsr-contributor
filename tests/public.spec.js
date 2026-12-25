@@ -93,6 +93,27 @@ test("profile loading, outage and recovery through legacy link", async ({page}) 
   await expect(page.locator(".public-links a")).toHaveAttribute("href","https://example.org/");
 });
 
+for (const [status, code] of [[404, "CONTRIBUTOR_NOT_FOUND"], [409, "CONTRIBUTOR_NOT_AVAILABLE"]]) {
+  test(code + " clears the pending request and stops checkout", async ({page}) => {
+    await mock(page);
+    let attempts = 0;
+    await page.route("**/api/v1/orders", route => {
+      attempts++;
+      return route.fulfill({status, json:{success:false, code, data:null, message:"Unavailable"}});
+    });
+    await page.goto("/dummyuser/appreciate");
+    await page.locator(".public-tile").click();
+    const proceed = page.getByText("Proceed to test checkout");
+    await proceed.click();
+    await expect(page.getByText("This contributor is currently unable to receive appreciation. Please try again later.")).toBeVisible();
+    await expect(proceed).toBeDisabled();
+    await expect(page.getByText(/same request/)).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem("pending-order-dummyuser"))).toBeNull();
+    expect(await page.evaluate(() => window.opened)).toBeFalsy();
+    expect(attempts).toBe(1);
+  });
+}
+
 test("mobile profile, pricing, consent, ambiguous creation and duplicate protection", async ({page}) => {
   const state = await mock(page);
   state.ambiguous = true;

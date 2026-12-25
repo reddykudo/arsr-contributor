@@ -49,6 +49,7 @@ async function request(path: string, key?: string, body?: object) {
 export function Checkout({ username, price, invalid, details, consent, lock }: Props) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [unavailable, setUnavailable] = useState(false);
   const submitting = useRef(false);
   const key = useRef<string | undefined>(undefined);
   const storage = "pending-order-" + username;
@@ -56,7 +57,7 @@ export function Checkout({ username, price, invalid, details, consent, lock }: P
     return <p className="public-note">Price preview only. Payments aren’t available yet.</p>;
   }
   async function create() {
-    if (submitting.current || invalid || !price) return;
+    if (submitting.current || unavailable || invalid || !price) return;
     submitting.current = true;
     setBusy(true);
     lock(true);
@@ -78,16 +79,25 @@ export function Checkout({ username, price, invalid, details, consent, lock }: P
       location.assign("/orders/" + created.orderId);
     } catch (failure) {
       submitting.current = false;
-      if (failure instanceof Error && ["PRICE_CHANGED", "CONTRIBUTOR_NOT_AVAILABLE", "INVALID_REQUEST"].includes(failure.message)) {
-        sessionStorage.removeItem(storage);
-        key.current = undefined;
-        lock(false);
-        setNotice(failure.message === "PRICE_CHANGED" ? "The price changed. Reload and confirm the new price." : "Order unavailable.");
-      } else setNotice("Couldn’t confirm the order. Try again with the same request.");
+      const code = failure instanceof Error ? failure.message : "";
+      const contributorUnavailable = code === "CONTRIBUTOR_NOT_FOUND" || code === "CONTRIBUTOR_NOT_AVAILABLE";
+      if (!contributorUnavailable && code !== "PRICE_CHANGED" && code !== "INVALID_REQUEST") {
+        setNotice("Couldn’t confirm the order. Try again with the same request.");
+        return;
+      }
+      sessionStorage.removeItem(storage);
+      key.current = undefined;
+      lock(false);
+      if (contributorUnavailable) {
+        setUnavailable(true);
+        setNotice("This contributor is currently unable to receive appreciation. Please try again later.");
+      } else {
+        setNotice(code === "PRICE_CHANGED" ? "The price changed. Reload and confirm the new price." : "Order unavailable.");
+      }
     } finally { setBusy(false); }
   }
   return <>
-    <button className="public-next" disabled={!price || invalid || busy} onClick={create}>Proceed to test checkout</button>
+    <button className="public-next" disabled={!price || invalid || busy || unavailable} onClick={create}>Proceed to test checkout</button>
     <p role="status" className="public-note">{notice}</p>
   </>;
 }
