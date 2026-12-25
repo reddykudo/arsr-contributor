@@ -32,6 +32,15 @@ export async function relayPublicRequest(request, target, tunnelRoute) {
   const outgoing = new Headers({Accept:image ? "image/webp" : "application/json"});
   if (verify) {
     const params = new URLSearchParams(search);
+    // Meta can include underscore aliases alongside the three dotted fields.
+    for (const field of ["mode", "challenge", "verify_token"]) {
+      const canonical = params.getAll("hub." + field);
+      const alias = "hub_" + field;
+      const aliases = params.getAll(alias);
+      if (canonical.length !== 1 || aliases.length > 1 ||
+          (aliases.length === 1 && aliases[0] !== canonical[0])) return error(400, "INVALID_REQUEST");
+      params.delete(alias);
+    }
     const token = params.get("hub.verify_token") || "";
     const challenge = params.get("hub.challenge") || "";
     if (params.size !== 3 || params.get("hub.mode") !== "subscribe" ||

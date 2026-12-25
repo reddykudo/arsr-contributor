@@ -131,3 +131,27 @@ test("Meta challenge stays out of upstream URLs and signed bytes are preserved",
   assert.equal((await forward("",{method:"POST",headers,body:' { "entry": [] } '})).status,200);
   assert.equal(relay.mock.calls.length,2);
 });
+
+test("Meta verification accepts matching aliases and rejects ambiguous queries before forwarding", async context => {
+  const {relayPublicRequest} = await import("../functions/[[path]].js");
+  const url = origin + "/api/v1/webhooks/whatsapp";
+  const token = "c".repeat(64);
+  const query = "?hub.mode=subscribe&hub.challenge=1411795345&hub.verify_token=" + token;
+  const aliases = "&hub_mode=subscribe&hub_challenge=1411795345&hub_verify_token=" + token;
+  const get = suffix => relayPublicRequest(new Request(url + suffix), origin, true);
+  const relay = context.mock.method(globalThis, "fetch", async (target, init) => {
+    assert.equal(target, url);
+    assert.equal(init.headers.get("X-WhatsApp-Verify"), token);
+    assert.equal(init.headers.get("X-WhatsApp-Challenge"), "1411795345");
+    return new Response("1411795345");
+  });
+  const response = await get(query + aliases);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "1411795345");
+  for (const suffix of ["&hub_mode=other", "&hub_challenge=1", "&hub_verify_token=" + "d".repeat(64),
+      aliases + "&hub_mode=subscribe", aliases + "&unexpected=1", "&hub.mode=subscribe"]) {
+    assert.equal((await get(query + suffix)).status, 400);
+  }
+  assert.equal((await get("?" + aliases.slice(1))).status, 400);
+  assert.equal(relay.mock.calls.length, 1);
+});
