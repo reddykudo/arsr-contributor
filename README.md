@@ -49,3 +49,11 @@ For isolated Pages previews use the existing Pages Function with PUBLIC_API_ORIG
 ## Redeployment
 
 Wrangler keeps dashboard variables with `keep_vars`. The checked-in TUNNEL_ORIGIN remains authoritative. Verify the private OperatorOrigin binding after publishing.
+
+## Sandbox WhatsApp webhook
+
+The tunnel route alone relays /api/v1/webhooks/whatsapp to Order via NGINX.
+Keep verification query logging disabled. GET strips the query and passes only
+the verification headers. POST preserves signed bytes. No WhatsApp secret
+belongs in this repository or in Vite variables. Deploy the matching Order V7
+backend and NGINX public.inc and order.inc before enabling the callback.

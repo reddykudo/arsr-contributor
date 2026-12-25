@@ -106,3 +106,28 @@ test("public worker cannot reach operator origin even with spoofed headers", asy
     assert.equal(response.status,404)
   }
 })
+
+test("Meta challenge stays out of upstream URLs and signed bytes are preserved", async context => {
+  const {relayPublicRequest} = await import("../functions/[[path]].js");
+  const path = "/api/v1/webhooks/whatsapp";
+  const query = "?hub.mode=subscribe&hub.verify_token=" + "a".repeat(64) + "&hub.challenge=0123";
+  const forward = (suffix, init) => relayPublicRequest(new Request(origin + path + suffix, init), origin, true);
+  const relay = context.mock.method(globalThis,"fetch",async (url, init) => {
+    assert.equal(url, origin + path);
+    assert.equal(init.headers.has("Cookie"),false);
+    if (init.method === "GET") {
+      assert.equal(init.headers.get("X-WhatsApp-Verify"),"a".repeat(64));
+      return new Response("0123");
+    }
+    assert.equal(init.headers.get("X-Hub-Signature-256"), "sha256=" + "b".repeat(64));
+    assert.equal(await new Response(init.body).text(),' { "entry": [] } ');
+    return Response.json({success:true});
+  });
+  assert.equal((await call(path + query)).status,404);
+  assert.equal((await forward(query + "&hub.challenge=1")).status,400);
+  assert.equal(await (await forward(query)).text(),"0123");
+  assert.equal((await forward("",{method:"POST"})).status,403);
+  const headers = {"X-Hub-Signature-256":"sha256=" + "b".repeat(64),"Content-Type":"application/json",Cookie:"fixture"};
+  assert.equal((await forward("",{method:"POST",headers,body:' { "entry": [] } '})).status,200);
+  assert.equal(relay.mock.calls.length,2);
+});

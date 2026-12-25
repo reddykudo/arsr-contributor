@@ -20,14 +20,31 @@ export async function relayPublicRequest(request, target, tunnelRoute) {
     return Response.json({success:false, code, message:"Request unavailable.", data:null, errors:[],
       requestId, timestamp:new Date().toISOString()}, {status, headers});
   }
-  const webhook = tunnelRoute && pathname === "/api/v1/webhooks/razorpay";
-  const method = webhook ? "POST" : methodFor(pathname);
-  if (!method || search) return error(404, "NOT_FOUND");
+  const whatsapp = tunnelRoute && pathname === "/api/v1/webhooks/whatsapp";
+  const verify = whatsapp && request.method === "GET";
+  const razorpay = tunnelRoute && pathname === "/api/v1/webhooks/razorpay";
+  const webhook = razorpay || whatsapp;
+  const method = verify ? "GET" : webhook ? "POST" : methodFor(pathname);
+  if (!method || (search && !verify)) return error(404, "NOT_FOUND");
   if (request.method !== method) return error(405, "METHOD_NOT_ALLOWED");
   if (!webhook && method === "POST" && request.headers.get("Origin") !== origin) return error(403, "FORBIDDEN");
   const image = pathname.startsWith("/images/");
   const outgoing = new Headers({Accept:image ? "image/webp" : "application/json"});
-  if (webhook) {
+  if (verify) {
+    const params = new URLSearchParams(search);
+    const token = params.get("hub.verify_token") || "";
+    const challenge = params.get("hub.challenge") || "";
+    if (params.size !== 3 || params.get("hub.mode") !== "subscribe" ||
+        !/^[a-f0-9]{64}$/.test(token) || !/^[0-9]{1,64}$/.test(challenge)) return error(400, "INVALID_REQUEST");
+    outgoing.set("X-WhatsApp-Verify", token);
+    outgoing.set("X-WhatsApp-Challenge", challenge);
+  } else if (whatsapp) {
+    const signature = request.headers.get("X-Hub-Signature-256") || "";
+    if (!/^sha256=[a-f0-9]{64}$/.test(signature)) return error(403, "FORBIDDEN");
+    if (!/^application\/json(?:;|$)/i.test(request.headers.get("Content-Type") || "")) return error(415, "INVALID_REQUEST");
+    outgoing.set("X-Hub-Signature-256", signature);
+    outgoing.set("Content-Type", "application/json");
+  } else if (razorpay) {
     // Only Payment verifies the signature. Never parse or re-encode the body.
     const signature = request.headers.get("X-Razorpay-Signature");
     if (!signature || signature.includes(",")) return error(400, "INVALID_REQUEST");
@@ -53,7 +70,17 @@ export async function relayPublicRequest(request, target, tunnelRoute) {
     const upstream = await fetch(gateway.origin + pathname, {
       method, headers: outgoing, body:request.body, redirect:"manual"
     });
-    if (webhook) {
+    if (verify && upstream.status === 200) {
+      const challenge = outgoing.get("X-WhatsApp-Challenge");
+      if (await upstream.text() !== challenge) return error(502, "INVALID_UPSTREAM_RESPONSE");
+      return new Response(challenge, {headers: {...headers, "Content-Type":"text/plain"}});
+    }
+    if (whatsapp && upstream.headers.get("Content-Type")?.split(";")[0] === "application/json"
+        && (upstream.status < 300 || upstream.status >= 400)) {
+      return new Response(upstream.body, {status:upstream.status, headers:{...headers, "Content-Type":"application/json"}});
+    }
+    if (whatsapp) return error(502, "INVALID_UPSTREAM_RESPONSE");
+    if (razorpay) {
       if (upstream.status >= 300 && upstream.status < 400 ||
           upstream.headers.get("Content-Type")?.toLowerCase().startsWith("text/html")) {
         return error(502, "INVALID_UPSTREAM_RESPONSE");
