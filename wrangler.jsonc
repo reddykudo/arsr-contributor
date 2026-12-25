@@ -1,5 +1,6 @@
 {
   "name": "arsr-contributor",
+  "keep_vars": true,
   "main": "entry.js",
   "compatibility_date": "2026-12-10",
   "compatibility_flags": ["global_fetch_private_origin"],

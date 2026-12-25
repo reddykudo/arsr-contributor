@@ -45,3 +45,7 @@ The checked-in .env.development and .env.production contain only browser-safe se
 ## Optional Pages previews
 
 For isolated Pages previews use the existing Pages Function with PUBLIC_API_ORIGIN set to a separate sandbox HTTPS gateway. Leave it unset for disconnected previews. Production routing above uses Workers exclusively.
+
+## Redeployment
+
+Wrangler keeps dashboard variables with `keep_vars`. The checked-in TUNNEL_ORIGIN remains authoritative. Verify the private OperatorOrigin binding after publishing.
